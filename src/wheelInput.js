@@ -1,7 +1,7 @@
-export const CHORD_DELAY_MS = 90
-export const HOLD_DELAY_MS = 500
+export const CHORD_WINDOW_MS = 90
+export const HOLD_DELAY_MS = 220
 const RAMP_SECONDS = 6
-const INITIAL_SPEED = 3
+const INITIAL_SPEED = 8
 const MAX_SPEED = 48
 
 const bindings = {
@@ -49,22 +49,22 @@ export function createWheelInput({
       if (opposing) {
         key.startedAt = timestamp
         key.steps = 1
+        key.canUndoInitial = false
         continue
       }
       const elapsed = timestamp - key.startedAt
-      const desiredSteps = elapsed < CHORD_DELAY_MS
-        ? 0
-        : elapsed < HOLD_DELAY_MS
-          ? 1
-          : 2 + Math.floor(holdDistance(elapsed))
+      const desiredSteps = elapsed < HOLD_DELAY_MS
+        ? 1
+        : 2 + Math.floor(holdDistance(elapsed))
       const steps = desiredSteps - key.steps
       if (steps > 0) {
         onStep(key.direction * steps)
         key.steps = desiredSteps
+        key.canUndoInitial = false
       }
     }
 
-    if (pressed.size) frame = requestFrame(tick)
+    if (active.length) frame = requestFrame(tick)
   }
 
   function keyDown(event) {
@@ -89,7 +89,14 @@ export function createWheelInput({
 
     const binding = bindings[event.code]
     if (!binding) return
-    const key = { ...binding, startedAt: now(), steps: 0, suppressed: false }
+    const key = {
+      ...binding,
+      startedAt: now(),
+      steps: 1,
+      initialStep: 0,
+      canUndoInitial: true,
+      suppressed: false,
+    }
     pressed.set(event.code, key)
     const counterpart = pressed.get(binding.counterpart)
 
@@ -98,8 +105,14 @@ export function createWheelInput({
       if (counterpart) counterpart.suppressed = true
       if (!latchedPairs.has(binding.pair)) {
         latchedPairs.add(binding.pair)
+        if (counterpart?.canUndoInitial && now() - counterpart.startedAt <= CHORD_WINDOW_MS) {
+          // Undo only the applied step: a clamped boundary press must not move away from its stop.
+          if (counterpart.initialStep !== 0) onStep(-counterpart.initialStep)
+        }
         onCommit()
       }
+    } else {
+      key.initialStep = onStep(binding.direction)
     }
 
     if (frame === null) frame = requestFrame(tick)
@@ -110,9 +123,7 @@ export function createWheelInput({
     if (!binding) return
     event.preventDefault()
     event.stopPropagation()
-    const key = pressed.get(event.code)
     pressed.delete(event.code)
-    if (key && !key.suppressed && key.steps === 0) onStep(key.direction)
     if (!pressed.has(binding.counterpart)) latchedPairs.delete(binding.pair)
     if (!pressed.size && frame !== null) {
       cancelFrame(frame)

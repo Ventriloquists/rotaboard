@@ -58,7 +58,9 @@ html, body, #root {
 }
 
 .brand { display: inline-flex; align-items: center; gap: 12px; }
+.brand-copy { display: grid; gap: 3px; }
 .brand-name { font-size: 1.1rem; font-weight: 700; letter-spacing: -0.035em; }
+.brand-attribution { color: var(--ink-soft); font-size: 0.65rem; white-space: nowrap; }
 .brand-dial {
   position: relative;
   display: grid;
@@ -182,13 +184,30 @@ kbd {
 .dial-ticks {
   position: absolute;
   inset: 0;
-  background: repeating-conic-gradient(#9aa8af 0deg 0.35deg, transparent 0.35deg 3deg);
-  border-radius: 50%;
-  mask-image: radial-gradient(circle, transparent 65.7%, #000 65.8% 67%, transparent 67.1%);
+}
+.ratchet-tick {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  width: max(1px, calc(var(--dial-radius) * 0.003));
+  height: calc(var(--dial-radius) * 0.028);
+  background: #9aa8af;
+  border-radius: 1px;
 }
 .dial-ring { position: absolute; border: 1px solid #c7d0d4; border-radius: 50%; }
 .dial-ring-outer { inset: 8.6%; }
 .dial-ring-inner { inset: 22%; border-color: #e0e6e8; }
+.dial-wordmark {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: var(--ink);
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: 16px;
+  opacity: 0.035;
+}
 .wheel-characters { position: absolute; inset: 0; }
 .wheel-character {
   position: absolute;
@@ -206,13 +225,10 @@ kbd {
 .wheel-character.is-selected { color: var(--accent-dark); font-weight: 700; }
 .selection-marker {
   position: absolute;
-  top: calc(100% - var(--dial-radius) * 0.96 + 14px);
+  top: 100%;
   left: 50%;
-  width: 5px;
-  height: 9px;
   background: var(--accent);
   border-radius: 3px;
-  transform: translateX(-50%);
 }
 .selected-readout {
   position: absolute;

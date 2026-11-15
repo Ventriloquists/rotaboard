@@ -20,9 +20,11 @@ export default function App() {
   const resettingRef = useRef(false)
 
   const rotate = useCallback((steps) => {
-    if (resettingRef.current) return
-    indexRef.current = clampIndex(indexRef.current + steps)
+    if (resettingRef.current) return 0
+    const previousIndex = indexRef.current
+    indexRef.current = clampIndex(previousIndex + steps)
     setIndex(indexRef.current)
+    return indexRef.current - previousIndex
   }, [])
 
   const reset = useCallback(() => {
@@ -46,7 +48,10 @@ export default function App() {
         <header className="topbar">
           <div className="brand">
             <span className="brand-dial" aria-hidden="true"><span /></span>
-            <span className="brand-name">Rotaboard</span>
+            <div className="brand-copy">
+              <span className="brand-name">Rotaboard</span>
+              <span className="brand-attribution">A Ventriloquists project</span>
+            </div>
           </div>
           <p className="topbar-note">A character, one turn at a time.</p>
         </header>

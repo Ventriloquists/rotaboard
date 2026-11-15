@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { BACKSPACE_INDEX, LAST_INDEX, entryAt } from './characterSequence'
 import { wheelGeometry, wheelSlots } from './wheelGeometry'
 
@@ -75,6 +75,7 @@ function useWheelMotion(index, resetId, onResetMidpoint, onResetEnd) {
 }
 
 export default function RotaryWheel({ index, resetId, onResetMidpoint, onResetEnd }) {
+  const wordmarkPath = useId()
   const stage = useRef(null)
   const [size, setSize] = useState({ width: 800, height: 360 })
   const motion = useWheelMotion(index, resetId, onResetMidpoint, onResetEnd)
@@ -112,12 +113,30 @@ export default function RotaryWheel({ index, resetId, onResetMidpoint, onResetEn
         style={{ transform: `translateY(${motion.drop * (geometry.radius + 80)}px)` }}
       >
         <div className="dial" aria-hidden="true">
-          <div
-            className="dial-ticks"
-            style={{ transform: `rotate(${-motion.position * geometry.step}rad)` }}
-          />
           <div className="dial-ring dial-ring-outer" />
           <div className="dial-ring dial-ring-inner" />
+          <svg className="dial-wordmark" viewBox="0 0 1000 1000" aria-hidden="true" focusable="false">
+            <defs>
+              <path id={wordmarkPath} d="M 180 500 A 320 320 0 0 1 820 500" />
+            </defs>
+            <text>
+              <textPath href={`#${wordmarkPath}`} startOffset="50%" textAnchor="middle">
+                VENTRILOQUISTS
+              </textPath>
+            </text>
+          </svg>
+        </div>
+        <div className="dial-ticks" aria-hidden="true">
+          {slots.map(({ index: characterIndex, angle, tickX, tickY }) => (
+            <span
+              className="ratchet-tick"
+              key={characterIndex}
+              data-character-index={characterIndex}
+              style={{
+                transform: `translate(-50%, -50%) translate(${tickX}px, ${tickY}px) rotate(${angle}rad)`,
+              }}
+            />
+          ))}
         </div>
         <div className="wheel-characters" aria-hidden="true">
           {slots.map(({ index: characterIndex, angle, x, y }) => (
@@ -133,7 +152,15 @@ export default function RotaryWheel({ index, resetId, onResetMidpoint, onResetEn
             </span>
           ))}
         </div>
-        <div className="selection-marker" aria-hidden="true" />
+        <div
+          className="selection-marker"
+          aria-hidden="true"
+          style={{
+            width: geometry.pinWidth,
+            height: geometry.pinLength,
+            transform: `translate(-50%, -50%) translateY(${geometry.centerOffset - geometry.tickRadius}px)`,
+          }}
+        />
         <div className="selected-readout" role="status" aria-live="polite" aria-atomic="true">
           <span className="readout-character" aria-hidden="true">{selected.glyph}</span>
           <span className="readout-code" aria-hidden="true">{selected.code}</span>

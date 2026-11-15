@@ -1,9 +1,11 @@
 export const INITIAL_INDEX = 0
 export const SPACE_INDEX = -33
 export const BACKSPACE_INDEX = SPACE_INDEX - 1
+const INITIAL_CODE_POINT = 0x41
+const UNICODE_INDEX = 0x7e - INITIAL_CODE_POINT + 1
 const UNICODE_START = 0x100
 const BEFORE_SURROGATES = 0xd800 - UNICODE_START
-export const LAST_INDEX = 26 + 0x110000 - UNICODE_START - 0x800 - 1
+export const LAST_INDEX = UNICODE_INDEX + 0x110000 - UNICODE_START - 0x800 - 1
 
 const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
 
@@ -17,9 +19,9 @@ export function entryAt(index) {
     return { kind: 'backspace', glyph: '⌫', label: 'Backspace', code: 'DELETE', text: '' }
   }
 
-  const offset = boundedIndex - 26
-  const codePoint = boundedIndex < 26
-    ? 0x41 + boundedIndex
+  const offset = boundedIndex - UNICODE_INDEX
+  const codePoint = boundedIndex < UNICODE_INDEX
+    ? INITIAL_CODE_POINT + boundedIndex
     : offset < BEFORE_SURROGATES
       ? UNICODE_START + offset
       : 0xe000 + offset - BEFORE_SURROGATES

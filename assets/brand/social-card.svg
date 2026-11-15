@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <title>Rotaboard — A character, one turn at a time</title>
+  <rect width="1200" height="630" fill="#f7f9fa"/>
+  <g fill="none" stroke="#c9d0d4">
+    <circle cx="900" cy="665" r="423" stroke-width="2"/>
+    <circle cx="900" cy="665" r="410" stroke="#fff" stroke-width="13"/>
+    <circle cx="900" cy="665" r="397" stroke-width="2"/>
+    <circle cx="900" cy="665" r="355" fill="#fff" stroke-width="3"/>
+    <circle cx="900" cy="665" r="268" stroke="#e0e6e8"/>
+  </g>
+  <g font-family="Iosevka Slab, Consolas, monospace">
+    <text x="76" y="119" font-size="56" font-weight="700" fill="#23313b">Rotaboard</text>
+    <text x="76" y="238" font-size="34" fill="#23313b">A character,</text>
+    <text x="76" y="285" font-size="34" fill="#23313b">one turn at a time.</text>
+    <text x="76" y="348" font-size="21" fill="#66737b">A rotary wheel. Just two keys.</text>
+    <text x="76" y="556" font-size="19" fill="#66737b">A Ventriloquists project</text>
+    <g fill="#53656e" font-size="32">
+      <text transform="translate(572 564) rotate(-72)" text-anchor="middle">&lt;</text>
+      <text transform="translate(622 463) rotate(-54)" text-anchor="middle">=</text>
+      <text transform="translate(699 387) rotate(-36)" text-anchor="middle">&gt;</text>
+      <text transform="translate(794 339) rotate(-18)" text-anchor="middle">?</text>
+      <text transform="translate(1006 339) rotate(18)" text-anchor="middle">B</text>
+      <text transform="translate(1101 387) rotate(36)" text-anchor="middle">C</text>
+      <text transform="translate(1178 463) rotate(54)" text-anchor="middle">D</text>
+    </g>
+    <text x="900" y="323" text-anchor="middle" font-size="42" font-weight="700" fill="#8d452f">A</text>
+    <text x="900" y="488" text-anchor="middle" font-size="112" font-weight="700" fill="#23313b">A</text>
+    <text x="900" y="529" text-anchor="middle" font-size="19" letter-spacing="3" fill="#66737b">U+0041</text>
+  </g>
+  <rect x="897" y="260" width="6" height="13" rx="3" fill="#bd6347"/>
+</svg>
