@@ -8,10 +8,13 @@
   },
   "scripts": {
     "dev": "vite",
+    "test": "node --test src/rotary.test.js",
     "build": "vite build",
     "preview": "vite preview"
   },
   "dependencies": {
+    "@lexical/react": "^0.53.0",
+    "lexical": "^0.53.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
