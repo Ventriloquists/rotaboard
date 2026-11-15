@@ -83,6 +83,23 @@ html, body, #root {
 .brand-dial::after { bottom: 2px; }
 .brand-dial span { width: 5px; height: 5px; background: var(--accent); border-radius: 50%; }
 .topbar-note { margin: 0; color: var(--ink-soft); font-size: 0.8rem; text-align: right; }
+.topbar-tools { display: flex; align-items: center; gap: 18px; }
+.sound-toggle {
+  min-width: 88px;
+  min-height: 44px;
+  padding: 6px 10px;
+  color: var(--ink-soft);
+  font-family: inherit;
+  font-size: 0.72rem;
+  background: #fff;
+  border: 1px solid #cfd8dc;
+  border-radius: 5px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.sound-toggle[aria-pressed="true"] { color: var(--accent-dark); border-color: #bd988b; }
+.sound-toggle:hover { background: #edf1f2; }
+.sound-toggle:focus-visible { outline: 2px solid var(--accent-dark); outline-offset: 3px; }
 
 .composition {
   width: min(760px, calc(100% - 48px));
@@ -247,6 +264,7 @@ kbd {
   .brand { gap: 9px; }
   .brand-name { font-size: 1rem; }
   .topbar-note { max-width: 145px; font-size: 0.7rem; }
+  .topbar-tools { display: grid; justify-items: end; gap: 4px; }
   .composition { width: calc(100% - 36px); margin-top: 26px; }
   .transcript-frame { padding: 14px 16px; }
   .transcript-placeholder { top: 14px; right: 16px; left: 16px; font-size: 0.95rem; }

@@ -4,15 +4,23 @@ Compose text on a rotary character wheel. Press `Left Shift` or `←` to rotate
 backward, and `Right Shift` or `→` to rotate forward. Press both Shift keys or
 both arrows together to add the selected character.
 
-The first position moves immediately on keydown; releasing does not move again.
-If both keys of a pair arrive within 90ms, the initial move is undone before
-committing the original selection. A chord after that window commits the current
-selection and stops spinning until both keys are released.
+Initial movement waits 90ms after keydown so both keys of a pair can commit the
+original selection without moving the wheel. A quick single-key tap moves once
+on release instead. A chord after the grace period commits the current selection
+and stops spinning until both keys are released.
 
-Hold either side for 220ms to start spinning; speed
+Hold either side for 220ms from the initial keydown to start spinning; speed
 builds gently, then ramps up to a capped cruising speed. Release to stop.
 Spinning starts at 8 characters per second and accelerates to 48 over six seconds.
 Press `Space` to lower the wheel and return it to `A`, without clearing your text.
+
+Quiet, locally synthesized mechanical sounds accompany actual wheel movement,
+text insertion/deletion, and reset. The header's **Sound on/off** button mutes
+them immediately and can also be activated with Enter or Space when focused.
+Audio starts only after a wheel key or sound-button gesture; there is no autoplay
+on page load. Fast-spin ticks are rate-limited and simultaneous sounds are capped.
+If browser audio is unavailable or blocked, the sound button reports it without
+interrupting text input.
 
 To the left of `A`, the sequence descends through ASCII punctuation to space
 (`␣`), followed by a terminal backspace (`⌫`). Commit space to insert a space,

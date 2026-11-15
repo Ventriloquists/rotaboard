@@ -5,6 +5,63 @@ import {
 } from './characterSequence.js'
 import { createWheelInput, holdDistance } from './wheelInput.js'
 import { wheelGeometry, wheelSlots } from './wheelGeometry.js'
+import { createWheelAudio } from './wheelAudio.js'
+
+function audio() {
+  const sources = []
+  const active = new Set()
+  const errors = []
+  let creations = 0
+  let resumes = 0
+  let closes = 0
+  const parameter = () => ({
+    value: 0,
+    setValueAtTime() {},
+    linearRampToValueAtTime() {},
+    exponentialRampToValueAtTime() {},
+  })
+  const context = {
+    state: 'suspended',
+    currentTime: 0,
+    sampleRate: 1000,
+    destination: {},
+    createBuffer: (_, length) => ({ getChannelData: () => new Float32Array(length) }),
+    createGain: () => ({ gain: parameter(), connect() {}, disconnect() {} }),
+    createBiquadFilter: () => ({
+      frequency: parameter(), Q: parameter(), connect() {}, disconnect() {},
+    }),
+    createBufferSource() {
+      const source = {
+        connect() {},
+        disconnect() { active.delete(source) },
+        start() { active.add(source) },
+        stop() {},
+      }
+      sources.push(source)
+      return source
+    },
+    resume() {
+      resumes += 1
+      context.state = 'running'
+      return Promise.resolve()
+    },
+    close() {
+      closes += 1
+      context.state = 'closed'
+      return Promise.resolve()
+    },
+  }
+  const sound = createWheelAudio({
+    createContext() { creations += 1; return context },
+    onError: (error) => errors.push(error),
+  })
+  return {
+    sound, context, sources, active, errors,
+    get creations() { return creations },
+    get resumes() { return resumes },
+    get closes() { return closes },
+  }
+}
 
 function keyboard(initialIndex = 0) {
   let time = 0
@@ -100,50 +157,74 @@ test('space inserts text and backspace deletes complete Unicode graphemes', () =
   assert.equal(applyEntry('', entryAt(BACKSPACE_INDEX)), '')
 })
 
-test('initial keydown moves immediately, with no duplicate step on release or OS repeat', () => {
+test('initial movement waits 90ms, with no duplicate step on release or OS repeat', () => {
   const keys = keyboard()
   keys.down('ArrowRight')
+  assert.deepEqual(keys.steps, [])
+  keys.at(89)
+  keys.down('ArrowRight', true)
+  assert.deepEqual(keys.steps, [])
+  keys.at(90)
   assert.deepEqual(keys.steps, [1])
   assert.equal(keys.index, 1)
   keys.down('ArrowRight', true)
   assert.deepEqual(keys.steps, [1])
-  keys.at(30)
+  keys.at(100)
   keys.up('ArrowRight')
   assert.deepEqual(keys.steps, [1])
   keys.at(1000)
   assert.deepEqual(keys.steps, [1])
 })
 
-test('quick chords undo the immediate step and commit the original selection once', () => {
+test('single taps released during the grace period still move exactly once', () => {
+  for (const [code, direction] of [
+    ['ShiftLeft', -1], ['ShiftRight', 1], ['ArrowLeft', -1], ['ArrowRight', 1],
+  ]) {
+    const keys = keyboard()
+    keys.down(code)
+    keys.at(30)
+    keys.down(code, true)
+    assert.deepEqual(keys.steps, [])
+    keys.up(code)
+    keys.up(code)
+    keys.at(1000)
+    assert.deepEqual(keys.steps, [direction])
+    assert.equal(keys.commits, 0)
+  }
+})
+
+test('chords within the grace period commit once without movement or rollback', () => {
   for (const [left, right] of [
     ['ShiftLeft', 'ShiftRight'], ['ShiftRight', 'ShiftLeft'],
     ['ArrowLeft', 'ArrowRight'], ['ArrowRight', 'ArrowLeft'],
   ]) {
-    const keys = keyboard()
-    keys.down(left)
-    assert.equal(Math.abs(keys.index), 1)
-    keys.at(50)
-    keys.down(right)
-    keys.down(right, true)
-    keys.at(2000)
-    keys.up(left)
-    keys.down(left)
-    keys.up(left)
-    keys.up(right)
-    assert.equal(keys.commits, 1)
-    assert.equal(keys.index, 0)
-    assert.deepEqual(keys.committedIndices, [0])
-    const afterChord = [...keys.steps]
-    keys.at(2500)
-    assert.deepEqual(keys.steps, afterChord)
-    keys.down(left)
-    keys.down(right)
-    assert.equal(keys.commits, 2)
-    assert.deepEqual(keys.committedIndices, [0, 0])
+    for (const arrival of [0, 50, 89]) {
+      const keys = keyboard()
+      keys.down(left)
+      assert.deepEqual(keys.steps, [])
+      keys.at(arrival)
+      keys.down(right)
+      keys.down(right, true)
+      keys.at(2000)
+      keys.up(left)
+      keys.down(left)
+      keys.up(left)
+      keys.up(right)
+      assert.equal(keys.commits, 1)
+      assert.equal(keys.index, 0)
+      assert.deepEqual(keys.committedIndices, [0])
+      keys.at(2500)
+      assert.deepEqual(keys.steps, [])
+      keys.down(left)
+      keys.down(right)
+      assert.equal(keys.commits, 2)
+      assert.deepEqual(keys.committedIndices, [0, 0])
+      assert.deepEqual(keys.steps, [])
+    }
   }
 })
 
-test('quick chords at terminal boundaries do not undo a clamped, unapplied step', () => {
+test('quick chords at terminal boundaries commit without moving away from the stop', () => {
   for (const [initial, first, second] of [
     [BACKSPACE_INDEX, 'ShiftLeft', 'ShiftRight'],
     [LAST_INDEX, 'ArrowRight', 'ArrowLeft'],
@@ -157,6 +238,7 @@ test('quick chords at terminal boundaries do not undo a clamped, unapplied step'
     keys.up(second)
     assert.equal(keys.index, initial)
     assert.deepEqual(keys.committedIndices, [initial])
+    assert.deepEqual(keys.steps, [])
   }
 })
 
@@ -242,6 +324,118 @@ test('space resets once, cancels held keys, and ignores OS repeat', () => {
   assert.deepEqual(keys.steps, [-1])
 })
 
+test('reset and lifecycle cleanup cancel grace-period movement and stale releases', () => {
+  for (const cancel of ['reset', 'clear']) {
+    const keys = keyboard()
+    keys.down('ShiftRight')
+    keys.at(40)
+    if (cancel === 'reset') keys.down('Space')
+    else keys.controller.clear()
+    keys.at(1000)
+    keys.up('ShiftRight')
+    assert.deepEqual(keys.steps, [])
+    assert.equal(keys.resets, cancel === 'reset' ? 1 : 0)
+    keys.down('ArrowRight')
+    keys.at(1090)
+    keys.up('ArrowRight')
+    assert.deepEqual(keys.steps, [1])
+  }
+})
+
+test('focused buttons retain native Space and Enter activation without resetting the wheel', () => {
+  const keys = keyboard()
+  for (const code of ['Space', 'Enter', 'NumpadEnter']) {
+    keys.controller.keyDown({
+      code,
+      target: { closest: (selector) => selector === 'button' },
+      preventDefault() { assert.fail('Native button activation was blocked') },
+      stopPropagation() { assert.fail('Native button activation was blocked') },
+    })
+  }
+  assert.equal(keys.resets, 0)
+  assert.deepEqual(keys.steps, [])
+})
+
+test('audio is lazy and gesture activation itself makes no sound', () => {
+  const device = audio()
+  device.sound.play('step')
+  assert.equal(device.creations, 0)
+  device.sound.activate()
+  device.sound.activate()
+  assert.equal(device.creations, 1)
+  assert.equal(device.resumes, 1)
+  assert.equal(device.sources.length, 0)
+  device.sound.play('step')
+  assert.equal(device.sources.length, 1)
+  device.sound.dispose()
+})
+
+test('mute prevents initialization and stops active and scheduled sounds immediately', () => {
+  const device = audio()
+  device.sound.setEnabled(false)
+  device.sound.activate()
+  device.sound.play('reset')
+  assert.equal(device.creations, 0)
+  device.sound.setEnabled(true)
+  device.sound.activate()
+  device.sound.play('reset')
+  assert.ok(device.active.size > 0)
+  device.sound.setEnabled(false)
+  assert.equal(device.active.size, 0)
+  const count = device.sources.length
+  device.sound.play('step')
+  device.sound.play('commit')
+  assert.equal(device.sources.length, count)
+  device.sound.setEnabled(true)
+  device.sound.activate()
+  device.sound.play('backspace')
+  assert.ok(device.sources.length > count)
+  device.sound.dispose()
+})
+
+test('fast-spin ticks are rate limited and overlapping clacks have bounded voices', () => {
+  const device = audio()
+  device.sound.activate()
+  for (let index = 0; index < 20; index += 1) {
+    device.context.currentTime = index * 0.01
+    device.sound.play('step')
+  }
+  assert.ok(device.sources.length > 0 && device.sources.length <= 5)
+  for (let index = 0; index < 20; index += 1) {
+    device.sound.play('commit')
+    assert.ok(device.active.size <= 4)
+  }
+  device.sound.dispose()
+  assert.equal(device.active.size, 0)
+  assert.equal(device.closes, 1)
+  const count = device.sources.length
+  device.sound.activate()
+  device.sound.play('reset')
+  assert.equal(device.sources.length, count)
+  assert.equal(device.creations, 1)
+})
+
+test('audio restrictions are reported without throwing into keyboard handling', async () => {
+  const device = audio()
+  const blocked = new Error('Audio gesture blocked')
+  device.context.resume = () => Promise.reject(blocked)
+  assert.doesNotThrow(() => device.sound.activate())
+  await Promise.resolve()
+  assert.deepEqual(device.errors, [blocked])
+  device.sound.play('commit')
+  assert.equal(device.sources.length, 0)
+  device.sound.dispose()
+
+  const failures = []
+  const unsupported = createWheelAudio({
+    createContext() { throw new Error('Web Audio unsupported') },
+    onError: (error) => failures.push(error.message),
+  })
+  assert.doesNotThrow(() => unsupported.activate())
+  assert.deepEqual(failures, ['Web Audio unsupported'])
+  unsupported.dispose()
+})
+
 test('opposing keys from different pairs pause without an acceleration catch-up', () => {
   const keys = keyboard()
   keys.down('ShiftRight')
@@ -249,12 +443,12 @@ test('opposing keys from different pairs pause without an acceleration catch-up'
   keys.at(5000)
   keys.up('ArrowLeft')
   keys.at(5100)
-  assert.deepEqual(keys.steps, [1, -1])
+  assert.deepEqual(keys.steps, [])
   assert.equal(keys.commits, 0)
   keys.at(5219)
-  assert.deepEqual(keys.steps, [1, -1])
+  assert.deepEqual(keys.steps, [])
   keys.at(5220)
-  assert.deepEqual(keys.steps, [1, -1, 1])
+  assert.deepEqual(keys.steps, [1])
 })
 
 test('ratchets share letter angles in motion and align with the pin at every settled index', () => {

@@ -8,7 +8,7 @@ import { $createParagraphNode, $createTextNode, $getRoot } from 'lexical'
 import { applyEntry, countCharacters, entryAt } from './characterSequence'
 import { createWheelInput } from './wheelInput'
 
-export default function Composer({ indexRef, onRotate, onReset, onCount, resettingRef }) {
+export default function Composer({ indexRef, onRotate, onReset, onCount, onGesture, onAction, resettingRef }) {
   const [editor] = useLexicalComposerContext()
 
   const commit = useCallback(() => {
@@ -23,8 +23,9 @@ export default function Composer({ indexRef, onRotate, onReset, onCount, resetti
       const paragraph = $createParagraphNode()
       if (nextText) paragraph.append($createTextNode(nextText))
       root.append(paragraph)
+      onAction(entry.kind === 'backspace' ? 'backspace' : 'commit')
     })
-  }, [editor, indexRef, resettingRef])
+  }, [editor, indexRef, onAction, resettingRef])
 
   useEffect(() => {
     const blockedEvents = ['beforeinput', 'cut', 'paste', 'drop']
@@ -49,7 +50,7 @@ export default function Composer({ indexRef, onRotate, onReset, onCount, resetti
   }, [editor])
 
   useEffect(() => {
-    const controls = createWheelInput({ onStep: onRotate, onCommit: commit, onReset })
+    const controls = createWheelInput({ onStep: onRotate, onCommit: commit, onReset, onGesture })
     const clearWhenHidden = () => {
       if (document.hidden) controls.clear()
     }
@@ -64,7 +65,7 @@ export default function Composer({ indexRef, onRotate, onReset, onCount, resetti
       window.removeEventListener('blur', controls.clear)
       document.removeEventListener('visibilitychange', clearWhenHidden)
     }
-  }, [commit, onReset, onRotate])
+  }, [commit, onGesture, onReset, onRotate])
 
   const handleChange = useCallback((state) => {
     state.read(() => onCount(countCharacters($getRoot().getTextContent())))
