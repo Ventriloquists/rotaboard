@@ -102,8 +102,8 @@ function keyboard(initialIndex = 0) {
       controller.keyDown({ code, key: code === 'Space' ? ' ' : '', repeat,
         preventDefault() {}, stopPropagation() {} })
     },
-    up(code) {
-      controller.keyUp({ code, preventDefault() {}, stopPropagation() {} })
+    up(code, shiftKey) {
+      controller.keyUp({ code, shiftKey, preventDefault() {}, stopPropagation() {} })
     },
     at(timestamp) {
       time = timestamp
@@ -222,6 +222,70 @@ test('chords within the grace period commit once without movement or rollback', 
       assert.deepEqual(keys.steps, [])
     }
   }
+})
+
+test('a Shift chord accepts a repeating second keydown and recovers from a missing keyup', () => {
+  for (const [first, second] of [
+    ['ShiftLeft', 'ShiftRight'], ['ShiftRight', 'ShiftLeft'],
+  ]) {
+    for (const released of [first, second]) {
+      const keys = keyboard()
+      keys.down(first)
+      keys.down(second, true)
+      assert.equal(keys.commits, 1)
+      keys.at(500)
+      keys.up(released, false)
+      keys.at(10000)
+      assert.deepEqual(keys.steps, [])
+      keys.down(first)
+      keys.up(first, false)
+      assert.deepEqual(keys.steps, [first === 'ShiftLeft' ? -1 : 1])
+      keys.down(first)
+      keys.down(second)
+      assert.equal(keys.commits, 2)
+    }
+  }
+})
+
+test('a Shift chord remains latched while either Shift is still held', () => {
+  const keys = keyboard()
+  keys.down('ShiftLeft')
+  keys.down('ShiftRight')
+  keys.up('ShiftLeft', true)
+  keys.down('ShiftLeft', true)
+  keys.at(1000)
+  assert.equal(keys.commits, 1)
+  assert.deepEqual(keys.steps, [])
+  keys.up('ShiftRight', false)
+  keys.down('ShiftRight')
+  keys.up('ShiftRight', false)
+  assert.deepEqual(keys.steps, [1])
+})
+
+test('a Shift release without a matching keydown clears a stuck Shift without affecting arrows', () => {
+  const keys = keyboard()
+  keys.down('ShiftLeft')
+  keys.down('ArrowRight')
+  keys.up('ShiftRight', false)
+  keys.at(90)
+  assert.deepEqual(keys.steps, [1])
+  keys.up('ArrowRight', false)
+  keys.at(10000)
+  assert.deepEqual(keys.steps, [1])
+  keys.down('ShiftLeft')
+  keys.up('ShiftLeft', false)
+  assert.deepEqual(keys.steps, [1, -1])
+})
+
+test('a non-Shift key event can clear stale Shift state', () => {
+  const keys = keyboard()
+  keys.down('ShiftLeft')
+  keys.up('KeyA', false)
+  keys.at(10000)
+  assert.deepEqual(keys.steps, [])
+  keys.down('ShiftLeft')
+  keys.up('ShiftLeft', false)
+  assert.deepEqual(keys.steps, [-1])
 })
 
 test('quick chords at terminal boundaries commit without moving away from the stop', () => {

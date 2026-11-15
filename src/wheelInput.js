@@ -40,6 +40,17 @@ export function createWheelInput({
     latchedPairs.clear()
   }
 
+  function clearReleasedShifts(event) {
+    if (event.shiftKey !== false) return
+    pressed.delete('ShiftLeft')
+    pressed.delete('ShiftRight')
+    latchedPairs.delete('shift')
+    if (!pressed.size && frame !== null) {
+      cancelFrame(frame)
+      frame = null
+    }
+  }
+
   function tick(timestamp) {
     frame = null
     const active = [...pressed.values()].filter((key) => !key.suppressed)
@@ -69,6 +80,7 @@ export function createWheelInput({
   }
 
   function keyDown(event) {
+    if (event.code !== 'ShiftLeft' && event.code !== 'ShiftRight') clearReleasedShifts(event)
     if (['Space', 'Enter', 'NumpadEnter'].includes(event.code) && event.target?.closest?.('button')) return
     if (event.ctrlKey || event.metaKey || event.altKey) {
       if (['KeyV', 'KeyX', 'KeyY', 'KeyZ', 'Backspace', 'Delete'].includes(event.code)) {
@@ -81,7 +93,10 @@ export function createWheelInput({
     if (event.key === 'Tab' || event.key === 'Escape') return
     event.preventDefault()
     event.stopPropagation()
-    if (event.repeat || pressed.has(event.code)) return
+    if (pressed.has(event.code)) return
+    const binding = bindings[event.code]
+    // Windows can mark the second physical Shift press as a repeat.
+    if (event.repeat && !(binding?.pair === 'shift' && pressed.has(binding.counterpart))) return
 
     if (event.code === 'Space') {
       onGesture()
@@ -90,7 +105,6 @@ export function createWheelInput({
       return
     }
 
-    const binding = bindings[event.code]
     if (!binding) return
     const key = {
       ...binding,
@@ -116,13 +130,17 @@ export function createWheelInput({
 
   function keyUp(event) {
     const binding = bindings[event.code]
-    if (!binding) return
+    if (!binding) {
+      clearReleasedShifts(event)
+      return
+    }
     event.preventDefault()
     event.stopPropagation()
     const key = pressed.get(event.code)
     if (key && !key.suppressed && key.steps === 0) onStep(key.direction)
     pressed.delete(event.code)
     if (!pressed.has(binding.counterpart)) latchedPairs.delete(binding.pair)
+    clearReleasedShifts(event)
     if (!pressed.size && frame !== null) {
       cancelFrame(frame)
       frame = null
